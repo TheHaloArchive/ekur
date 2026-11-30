@@ -79,7 +79,10 @@ pub(crate) fn write_section<R: Write>(
     permutation_name: Option<i32>,
     node_maps: Option<&NodeMapBlock>,
 ) -> Result<()> {
-    let lod_data = &section.section_lods.elements[0];
+    let Some(lod_data) = crate::utils::first_lod(&section.section_lods) else {
+        // No LOD at all (malformed tag data): nothing to write.
+        return Ok(());
+    };
     if lod_data.lod_has_shadow_proxies.0 == 1 {
         return Ok(());
     }
