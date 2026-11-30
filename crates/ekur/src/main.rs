@@ -10,6 +10,7 @@ use crate::{
         forge::extract_forge,
         material::extract_materials,
         model::extract_models,
+        probe::probe_shaders,
         scenario::extract_scenario,
         texture::extract_texture,
     },
@@ -57,6 +58,13 @@ struct EkurArgs {
     #[clap(short, long, default_value = "false")]
     /// Whether the deploy files are from a campaign installation or not.
     is_campaign: bool,
+    #[clap(long = "probe-shader", allow_negative_numbers = true)]
+    /// Research only: instead of extracting, write every material using this shader (by tag id; repeatable) with its
+    /// raw parameters, and the shader tag and its dependencies as raw bytes, into <save-path>/probe.
+    probe_shaders: Vec<i32>,
+    #[clap(long, default_value = "2")]
+    /// How many levels of a probed shader's dependencies to write.
+    probe_depth: u32,
 }
 
 fn main() -> Result<()> {
@@ -66,6 +74,15 @@ fn main() -> Result<()> {
     let map_ids = get_strings(&args.mapid_path)?;
     let model_ids = get_strings(&args.modelid_path)?;
     let mut modules = load_modules(&args.module_path)?;
+    if !args.probe_shaders.is_empty() {
+        return probe_shaders(
+            &mut modules,
+            &args.probe_shaders,
+            args.probe_depth,
+            &strings,
+            save_path,
+        );
+    }
 
     // Used in: customization, forge, models, animations
     let mode_tags = get_tags::<ModelDefinition>(MODEL_GROUP, &mut modules)?;
