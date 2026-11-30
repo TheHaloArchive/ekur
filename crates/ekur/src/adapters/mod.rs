@@ -5,5 +5,6 @@ pub(crate) mod customization;
 pub(crate) mod forge;
 pub(crate) mod material;
 pub(crate) mod model;
+pub(crate) mod probe;
 pub(crate) mod scenario;
 pub(crate) mod texture;
