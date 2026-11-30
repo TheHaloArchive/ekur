@@ -11,8 +11,7 @@ use std::io::Write;
 
 /// Returns a section's first LOD, if it has one.
 ///
-/// A section's LOD list is normally never empty, but on Linux a rare decompression-time
-/// corruption (see the Linux full-dump investigation) can leave it empty for a handful of tags.
+/// A section's LOD list is normally never empty, but malformed tag data can leave it empty.
 /// Callers should treat a missing LOD the same as "nothing to write for this section" instead of
 /// indexing into an empty list and panicking the whole dump.
 pub(crate) fn first_lod(section_lods: &FieldBlock<SectionLods>) -> Option<&SectionLods> {
@@ -29,12 +28,9 @@ pub(crate) fn section_will_be_written(section_lods: &FieldBlock<SectionLods>) ->
 
 /// Resolves a `vertex_buffer_index` read from tag data into the buffer it refers to.
 ///
-/// `-1` is the documented sentinel for "no buffer" and always resolves to `None`. On Linux, rare
-/// decompression-time corruption (see the Linux full-dump investigation) can turn that `-1` into
-/// a different negative value (observed in practice: `-256`), which a bare `== -1` check misses
-/// and which then panics as an out-of-bounds index once cast to `usize`. Treating every index
-/// that doesn't resolve to a real buffer (negative, or past the end of the list) the same as
-/// "none" covers both the documented sentinel and the corrupted case.
+/// `-1` is the documented sentinel for "no buffer" and always resolves to `None`. Any other negative
+/// or out-of-range index in malformed tag data would pass a bare `== -1` check and then panic as
+/// an out-of-bounds index, so every index that does not resolve to a real buffer is "none" too.
 pub(crate) fn resolve_vertex_buffer(
     vertex_buffers: &FieldBlock<RasterizerVertexBuffer>,
     index: i16,
@@ -164,10 +160,8 @@ mod tests {
         MeshResourceGroupBlock { resource }
     }
 
-    /// Reproduces the Linux full-dump panic: `vertex_buffer_index.0` decodes to an out-of-range
-    /// index (observed in practice: `407` into a 392-long list) instead of the `-1` sentinel for
-    /// "no buffer". `data_exists` must treat that the same as "none" instead of indexing out of
-    /// bounds and panicking the whole dump.
+    /// An out-of-range `vertex_buffer_index` (not the `-1` sentinel) is treated as "none"
+    /// instead of indexing out of bounds and panicking.
     #[test]
     fn data_exists_treats_out_of_range_index_as_absent_instead_of_panicking() {
         let lod_data = lods_with_index(407);
@@ -227,9 +221,7 @@ mod tests {
         block
     }
 
-    /// Reproduces the Linux full-dump panic: a section's LOD list decodes empty (observed in
-    /// practice: "the len is 0 but the index is 0") instead of having the usual single entry.
-    /// `first_lod` must return `None`, and `section_will_be_written` must treat that the same as
+    /// An empty LOD list: `first_lod` returns `None` and `section_will_be_written` treats it as
     /// "nothing to write", instead of indexing `[0]` into an empty list and panicking.
     #[test]
     fn empty_lod_list_is_handled_without_panicking() {

@@ -50,12 +50,8 @@ fn load_tag<T: TagStructure + Default>(
 /// Records the outcome of loading one tag: inserts it on success, does nothing if the tag was
 /// absent, and on failure warns and skips it instead of propagating the error.
 ///
-/// On Linux, a full dump can occasionally fail to parse one of the thousands of tags in a group
-/// (observed with a handful of large "jmad"/`AnimationGraph` tags) due to what evidence points to
-/// as a rare decompression-time corruption affecting a few bytes deep inside an otherwise
-/// correctly-decompressed, multi-hundred-kilobyte buffer; the exact same game files dump
-/// successfully on Windows. Aborting the entire multi-hour, thousands-of-tags dump over one such
-/// tag is disproportionate, so the affected tag is skipped and reported instead.
+/// One tag that fails to parse (malformed or unexpected data) should not abort a dump of thousands
+/// of tags, so it is skipped and reported instead.
 fn record_tag<T>(tags: &mut HashMap<i32, T>, tag_group: &str, result: Result<Option<(i32, T)>>) {
     match result {
         Ok(Some((tag_id, value))) => {
@@ -163,9 +159,8 @@ mod tests {
         assert!(tags.is_empty());
     }
 
-    /// The Linux full-dump bug: one tag out of thousands fails to load (observed: a corrupt
-    /// `jmad`/`AnimationGraph` tag). `record_tag` must swallow the error and leave the map
-    /// untouched instead of propagating it and aborting the rest of the dump.
+    /// A tag that fails to load is skipped with a warning: the error is not propagated and the
+    /// map is left untouched, so the rest of the dump carries on.
     #[test]
     fn record_tag_skips_a_failing_tag_instead_of_aborting() {
         let mut tags: HashMap<i32, &'static str> = HashMap::new();

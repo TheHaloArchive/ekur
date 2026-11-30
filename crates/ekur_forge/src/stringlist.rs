@@ -8,11 +8,9 @@ use std::collections::HashMap;
 
 /// Resolves a string lookup's `offset` into its null-terminated UTF-8 string within `data`.
 ///
-/// `-1` is the documented sentinel for "no string"; on Linux, rare decompression-time corruption
-/// (see the Linux full-dump investigation) can turn that into a different, still-negative or
-/// out-of-range value, which would otherwise panic by slicing past the end of `data`. Treating
-/// anything that doesn't resolve to a real offset the same as "no string" covers both the
-/// documented sentinel and the corrupted case.
+/// `-1` is the documented sentinel for "no string". Any other negative or out-of-range offset in
+/// malformed tag data would otherwise panic by slicing past the end of `data`, so it is treated
+/// as "no string" too.
 fn resolve_string(data: &[u8], offset: i32) -> Option<String> {
     let offset = usize::try_from(offset).ok()?;
     let tail = data.get(offset..)?;
@@ -53,8 +51,7 @@ mod tests {
         assert_eq!(resolve_string(b"hello\0world\0", -1), None);
     }
 
-    /// Reproduces the Linux full-dump panic: `offset.0` decodes to a different negative value
-    /// (not `-1`) instead of the sentinel. Must not panic, and must be treated as absent.
+    /// A negative offset other than the `-1` sentinel must not panic, and is treated as absent.
     #[test]
     fn resolve_string_treats_other_negative_values_as_absent_instead_of_panicking() {
         assert_eq!(resolve_string(b"hello\0world\0", -256), None);
