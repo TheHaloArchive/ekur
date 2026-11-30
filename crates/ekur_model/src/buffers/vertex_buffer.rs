@@ -1,6 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright © 2026 The Halo Archive */
-use crate::{serialize::write::VertexBuffers, utils::get_resource_data};
+use crate::{
+    serialize::write::VertexBuffers,
+    utils::{get_resource_data, resolve_vertex_buffer},
+};
 use ekur_definitions::render_model::{
     MeshResourceGroupBlock, RasterizerVertexBuffer, SectionLods, VertexBufferUsage,
 };
@@ -28,11 +31,12 @@ pub(crate) fn get_vertex_buffer(
 ) -> Result<()> {
     if let Some(api_resource) = api_resource {
         for index in lod_data.vertex_buffer_indices.elements.iter() {
-            if index.vertex_buffer_index.0 == -1 {
+            let Some(vertex_buffer) = resolve_vertex_buffer(
+                &api_resource.resource.data.vertex_buffers,
+                index.vertex_buffer_index.0,
+            ) else {
                 continue;
-            }
-            let vertex_buffer = &api_resource.resource.data.vertex_buffers.elements
-                [index.vertex_buffer_index.0 as usize];
+            };
             let resource_buffer = get_resource_data(
                 vertex_buffer.offset.0 as usize,
                 vertex_buffer.count.0 as usize * vertex_buffer.stride.0 as usize,

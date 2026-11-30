@@ -3,7 +3,7 @@
 use crate::buffers::bone::create_node;
 use ekur_definitions::{
     particle_model::ParticleModel,
-    render_model::{BlendShapeCompression, BoundingBoxBlock, LodFlags, RenderModel, SectionLods},
+    render_model::{BlendShapeCompression, BoundingBoxBlock, RenderModel, SectionLods},
     runtime_geo::RuntimeGeo,
 };
 
@@ -26,13 +26,7 @@ pub(crate) fn write_header<R: Write>(writer: &mut R, model: &RenderModel) -> Res
         .sections
         .elements
         .iter()
-        .filter(|x| {
-            x.section_lods.elements[0]
-                .lod_flags
-                .0
-                .contains(LodFlags::LOD0)
-                && x.section_lods.elements[0].lod_has_shadow_proxies.0 != 1
-        })
+        .filter(|x| crate::utils::section_will_be_written(&x.section_lods))
         .count();
     writer.write_u32::<LE>(section_size as u32)?;
     writer.write_u32::<LE>(model.bounding_boxes.size)?;
@@ -52,13 +46,7 @@ pub(crate) fn write_header_rtgo<R: Write>(writer: &mut R, model: &RuntimeGeo) ->
         .sections
         .elements
         .iter()
-        .filter(|x| {
-            x.section_lods.elements[0]
-                .lod_flags
-                .0
-                .contains(LodFlags::LOD0)
-                && x.section_lods.elements[0].lod_has_shadow_proxies.0 != 1
-        })
+        .filter(|x| crate::utils::section_will_be_written(&x.section_lods))
         .count();
     writer.write_u32::<LE>(section_size as u32)?;
     writer.write_u32::<LE>(model.bounding_boxes.size)?;
@@ -79,13 +67,7 @@ pub(crate) fn write_header_particle<R: Write>(writer: &mut R, model: &ParticleMo
         .sections
         .elements
         .iter()
-        .filter(|x| {
-            x.section_lods.elements[0]
-                .lod_flags
-                .0
-                .contains(LodFlags::LOD0)
-                && x.section_lods.elements[0].lod_has_shadow_proxies.0 != 1
-        })
+        .filter(|x| crate::utils::section_will_be_written(&x.section_lods))
         .count();
     writer.write_u32::<LE>(section_size as u32)?;
     writer.write_u32::<LE>(model.bounding_boxes.size)?;
