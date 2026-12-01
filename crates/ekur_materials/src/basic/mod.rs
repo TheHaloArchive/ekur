@@ -5,6 +5,7 @@ pub(crate) mod color_tint_decal;
 pub(crate) mod const_decal;
 pub(crate) mod decal_mp;
 pub(crate) mod diffuse_shader;
+pub(crate) mod energy_sword;
 pub(crate) mod eye_shader;
 pub(crate) mod hair;
 pub(crate) mod meter_shader;

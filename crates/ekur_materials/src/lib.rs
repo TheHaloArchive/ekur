@@ -25,6 +25,7 @@ pub enum ShaderType {
     EyeShader,
     Hair,
     LayeredLevel,
+    EnergySword,
 }
 
 #[derive(Default, Debug, Serialize, PartialEq, Eq, Hash)]
@@ -85,6 +86,13 @@ pub enum TextureType {
     MacroColor,
     FourLayeredMacroMask,
     AmbientOcclusion,
+    UvDistort,
+    EnergyLayer1,
+    EnergyLayer2,
+    Flowmap,
+    FlowmapOffset,
+    RevealGradient,
+    Palette,
 }
 
 #[derive(Default, Debug, Serialize, Clone)]
@@ -131,6 +139,48 @@ pub struct SelfIllum {
     pub color: (f32, f32, f32),
     pub intensity: f32,
     pub opacity: f32,
+}
+
+/// The energy sword blade: see `basic::energy_sword`. Transforms are (scale u, scale v, offset u, offset v); speeds are
+/// per second.
+#[derive(Default, Debug, Serialize)]
+pub struct EnergySword {
+    pub uv_distort_speed: f32,
+    pub uv_distort_transform: [f32; 4],
+    pub tex_01_uv_dist: f32,
+    pub tex_01_uv_speed: f32,
+    pub tex_01_transform: [f32; 4],
+    pub tex_01_power: f32,
+    pub tex_02_uv_dist: f32,
+    pub tex_02_uv_speed: f32,
+    pub tex_02_transform: [f32; 4],
+    pub tex_02_power: f32,
+    pub flowmap_speed: f32,
+    pub flowmap_strength: f32,
+    pub flowmap_transform: [f32; 4],
+    pub flip_flow_v: bool,
+    pub flowmap_offset_transform: [f32; 4],
+    pub offsetmap_strength: f32,
+    pub alpha_dist_strength: f32,
+    pub tex_alpha_transform: [f32; 4],
+    pub flip_alpha_v: bool,
+    pub edge_intensity: f32,
+    pub base_intensity: f32,
+    pub master_edges_intensity: f32,
+    pub reveal_edge_intensity: f32,
+    pub reveal_edge_gradient_transform: [f32; 4],
+    pub reveal_edge_grad_color: (f32, f32, f32),
+    pub sword_fade_control: f32,
+    pub sword_idle_override: f32,
+    pub emissive_strength: f32,
+    pub palette_transform: [f32; 4],
+    pub palette_v_coord: f32,
+    pub palette_hue: (f32, f32, f32),
+    pub alpha_multiplier: f32,
+    pub noon_exposure: f32,
+    pub midnight_exposure: f32,
+    pub noon_exposure_mult: f32,
+    pub midnight_exposure_mult: f32,
 }
 
 #[derive(Default, Debug, Serialize)]
@@ -951,6 +1001,7 @@ pub struct Material {
     pub hair: Option<Hair>,
     pub layered_level: Option<LayeredLevel>,
     pub color_tint_decal: Option<ColorTintDecal>,
+    pub energy_sword: Option<EnergySword>,
     #[serde(skip)]
     pub material_constants: Vec<u8>,
 }

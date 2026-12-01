@@ -100,6 +100,47 @@ class SelfIllum(TypedDict):
     opacity: float
 
 
+class EnergySwordInfo(TypedDict):
+    """The energy sword blade (shader 1273268522). Transforms are [scale u, scale v, offset u, offset v]."""
+
+    uv_distort_speed: float
+    uv_distort_transform: list[float]
+    tex_01_uv_dist: float
+    tex_01_uv_speed: float
+    tex_01_transform: list[float]
+    tex_01_power: float
+    tex_02_uv_dist: float
+    tex_02_uv_speed: float
+    tex_02_transform: list[float]
+    tex_02_power: float
+    flowmap_speed: float
+    flowmap_strength: float
+    flowmap_transform: list[float]
+    flip_flow_v: bool
+    flowmap_offset_transform: list[float]
+    offsetmap_strength: float
+    alpha_dist_strength: float
+    tex_alpha_transform: list[float]
+    flip_alpha_v: bool
+    edge_intensity: float
+    base_intensity: float
+    master_edges_intensity: float
+    reveal_edge_intensity: float
+    reveal_edge_gradient_transform: list[float]
+    reveal_edge_grad_color: tuple[float, float, float]
+    sword_fade_control: float
+    sword_idle_override: float
+    emissive_strength: float
+    palette_transform: list[float]
+    palette_v_coord: float
+    palette_hue: tuple[float, float, float]
+    alpha_multiplier: float
+    noon_exposure: float
+    midnight_exposure: float
+    noon_exposure_mult: float
+    midnight_exposure_mult: float
+
+
 class ColorDecal(TypedDict):
     opacity: float
     metallic: float
@@ -258,6 +299,7 @@ class CommonMaterial(TypedDict):
     skin: SkinInfo | None
     hair: HairInfo | None
     layered_level: LayeredLevel | None
+    energy_sword: EnergySwordInfo | None
 
 
 class CommonLayer(TypedDict):

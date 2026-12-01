@@ -12,6 +12,7 @@ from ..material_types.color_decal import ColorDecalShader
 from ..material_types.color_tint_decal import ColorTintDecalShader
 from ..material_types.decal_shader import DecalShader
 from ..material_types.diffuse_shader import DiffuseShaderType
+from ..material_types.energy_sword_shader import EnergySwordShader
 from ..material_types.hair_shader import HairShader
 from ..material_types.illum_shader import IllumShader
 from ..material_types.layered_level import LayeredLevel
@@ -95,6 +96,8 @@ def run_material(material: CommonMaterial, node_tree: ShaderNodeTree) -> None:
             _ = LayeredLevel(material, node_tree)
         case "ColorTintDecal":
             _ = ColorTintDecalShader(material, node_tree)
+        case "EnergySword":
+            _ = EnergySwordShader(material, node_tree)
         case "Unknown":
             pass
         case _:
