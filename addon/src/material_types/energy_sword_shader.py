@@ -12,6 +12,8 @@ from typing import cast
 
 import bpy
 from bpy.types import (
+    Driver,
+    FCurve,
     Material,
     Node,
     NodeSocket,
@@ -45,6 +47,16 @@ EXPOSURE = 0.1
 DAY_NIGHT = 0.6
 
 
+# A node's sockets, read through the base node: the stubs type a particular node's own sockets as
+# possibly missing
+def _in(node: Node, index: int) -> NodeSocket:
+    return node.inputs[index]
+
+
+def _out(node: Node, index: int = 0) -> NodeSocket:
+    return node.outputs[index]
+
+
 class EnergySwordShader:
     def __init__(self, material: CommonMaterial, tree: ShaderNodeTree) -> None:
         self.material: CommonMaterial = material
@@ -70,32 +82,33 @@ class EnergySwordShader:
 
     def _link(self, socket: Socket, target: NodeSocket) -> None:
         if isinstance(socket, (int, float)):
-            target.default_value = socket  # pyright: ignore[reportAttributeAccessIssue]
+            target.default_value = socket  # ty: ignore[unresolved-attribute]
         else:
             _ = self.tree.links.new(socket, target)
 
     def _math(self, op: str, a: Socket, b: Socket = 0.0, c: Socket = 0.0, clamp: bool = False) -> NodeSocket:
         """a op b; MULTIPLY_ADD is a * b + c."""
         node = cast(ShaderNodeMath, self._place(create_node(self.tree.nodes, 0, 0, ShaderNodeMath)))
-        node.operation = op  # pyright: ignore[reportAttributeAccessIssue]
+        node.operation = op  # ty: ignore[invalid-assignment]
         node.use_clamp = clamp
-        self._link(a, node.inputs[0])
-        self._link(b, node.inputs[1])
-        self._link(c, node.inputs[2])
-        return node.outputs[0]
+        self._link(a, _in(node, 0))
+        self._link(b, _in(node, 1))
+        self._link(c, _in(node, 2))
+        return _out(node)
 
     def _value(self, value: float) -> NodeSocket:
         node = cast(ShaderNodeValue, self._place(create_node(self.tree.nodes, 0, 0, ShaderNodeValue)))
-        node.outputs[0].default_value = value  # pyright: ignore[reportAttributeAccessIssue]
-        return node.outputs[0]
+        _out(node).default_value = value  # ty: ignore[unresolved-attribute]
+        return _out(node)
 
     def _time(self) -> NodeSocket:
         node = cast(ShaderNodeValue, self._place(create_node(self.tree.nodes, 0, 0, ShaderNodeValue)))
         node.label = "Time (s)"
-        driver = node.outputs[0].driver_add("default_value").driver  # pyright: ignore[reportAttributeAccessIssue]
+        curve = cast(FCurve, _out(node).driver_add("default_value"))
+        driver = cast(Driver, curve.driver)
         driver.type = "SCRIPTED"
         driver.expression = "frame / 24"
-        return node.outputs[0]
+        return _out(node)
 
     def _sample(self, texture: str, u: Socket, v: Socket, transform: list[float], data: bool = True, clamp: bool = False) -> NodeSocket:
         """The texture at game UV (u, v) after its transform (scale u, scale v, offset u, offset v): its color socket."""
@@ -103,8 +116,8 @@ class EnergySwordShader:
         tu = self._math("MULTIPLY_ADD", u, transform[0], transform[2])
         tv = self._math("MULTIPLY_ADD", v, transform[1], transform[3])
         xyz = cast(ShaderNodeCombineXYZ, self._place(create_node(self.tree.nodes, 0, 0, ShaderNodeCombineXYZ)))
-        self._link(tu, xyz.inputs[0])
-        self._link(self._math("SUBTRACT", 1.0, tv), xyz.inputs[1])
+        self._link(tu, _in(xyz, 0))
+        self._link(self._math("SUBTRACT", 1.0, tv), _in(xyz, 1))
         image = cast(ShaderNodeTexImage, self._place(create_node(self.tree.nodes, 0, 0, ShaderNodeTexImage)))
         image.hide = True
         image.label = texture
@@ -113,22 +126,23 @@ class EnergySwordShader:
             image.image = read_texture(str(bitmap))
             if image.image is not None:
                 # read_texture marks every image Non-Color: a colour texture (the palette) is sRGB, as the game reads it
-                image.image.colorspace_settings.name = "Non-Color" if data else "sRGB"
-        _ = self.tree.links.new(xyz.outputs[0], image.inputs[0])
-        return image.outputs[0]
+                space = "Non-Color" if data else "sRGB"
+                image.image.colorspace_settings.name = space  # ty: ignore[invalid-assignment]
+        _ = self.tree.links.new(_out(xyz), _in(image, 0))
+        return _out(image)
 
     def _split(self, color: NodeSocket) -> NodeSocket:
         node = cast(ShaderNodeSeparateXYZ, self._place(create_node(self.tree.nodes, 0, 0, ShaderNodeSeparateXYZ)))
-        _ = self.tree.links.new(color, node.inputs[0])
-        return node.outputs[0]
+        _ = self.tree.links.new(color, _in(node, 0))
+        return _out(node)
 
     def _channels(self, color: NodeSocket) -> tuple[NodeSocket, NodeSocket, NodeSocket]:
         node = cast(ShaderNodeSeparateXYZ, self._place(create_node(self.tree.nodes, 0, 0, ShaderNodeSeparateXYZ)))
-        _ = self.tree.links.new(color, node.inputs[0])
-        return node.outputs[0], node.outputs[1], node.outputs[2]
+        _ = self.tree.links.new(color, _in(node, 0))
+        return _out(node, 0), _out(node, 1), _out(node, 2)
 
     def _alpha_of(self, color: NodeSocket) -> NodeSocket:
-        return color.node.outputs[1]  # the image node's Alpha
+        return _out(cast(Node, color.node), 1)  # the image node's Alpha
 
     def _energy(self, texture: str, u: Socket, v: Socket, flow: tuple[Socket, Socket], phases: tuple[Socket, Socket, Socket], transform: list[float], power: float) -> NodeSocket:
         """One energy layer: the texture flowed by two phases half a cycle apart, cross-faded, then raised to power."""
@@ -141,7 +155,7 @@ class EnergySwordShader:
     def _build(self) -> None:
         s = self.info
         uv = cast(ShaderNodeUVMap, self._place(create_node(self.tree.nodes, 0, 0, ShaderNodeUVMap)))
-        u, v_blender, _ = self._channels(uv.outputs[0])
+        u, v_blender, _ = self._channels(_out(uv))
         v = self._math("SUBTRACT", 1.0, v_blender)  # game V
         t = self._time()
 
@@ -200,19 +214,20 @@ class EnergySwordShader:
         pr, pg, pb = self._channels(palette)
         rgb = cast(ShaderNodeCombineXYZ, self._place(create_node(self.tree.nodes, 0, 0, ShaderNodeCombineXYZ)))
         for i, channel in enumerate((pr, pg, pb)):
-            self._link(self._math("MULTIPLY_ADD", reveal_edge, glow[i], self._math("MULTIPLY", channel, hue[i])), rgb.inputs[i])
+            self._link(self._math("MULTIPLY_ADD", reveal_edge, glow[i], self._math("MULTIPLY", channel, hue[i])), _in(rgb, i))
 
         # Alpha
         alpha = self._math("MULTIPLY", self._math("MULTIPLY", self._math("MULTIPLY", self._math("ADD", r4, reveal), gy), self._math("ADD", self._math("ADD", body, edge), reveal_edge)), 1.0, c=0.0, clamp=True)
         alpha = self._math("MULTIPLY", alpha, DAY_NIGHT * s["alpha_multiplier"], c=0.0, clamp=True)
 
         emission = cast(ShaderNodeEmission, self._place(create_node(self.tree.nodes, 0, 0, ShaderNodeEmission)))
-        _ = self.tree.links.new(rgb.outputs[0], emission.inputs[0])
-        emission.inputs[1].default_value = s["emissive_strength"] * EXPOSURE  # pyright: ignore[reportAttributeAccessIssue]
+        _ = self.tree.links.new(_out(rgb), _in(emission, 0))
+        strength = s["emissive_strength"] * EXPOSURE
+        _in(emission, 1).default_value = strength  # ty: ignore[unresolved-attribute]
         transparent = cast(ShaderNodeBsdfTransparent, self._place(create_node(self.tree.nodes, 0, 0, ShaderNodeBsdfTransparent)))
         mix = cast(ShaderNodeMixShader, self._place(create_node(self.tree.nodes, 0, 0, ShaderNodeMixShader)))
-        self._link(alpha, mix.inputs[0])
-        _ = self.tree.links.new(transparent.outputs[0], mix.inputs[1])
-        _ = self.tree.links.new(emission.outputs[0], mix.inputs[2])
+        self._link(alpha, _in(mix, 0))
+        _ = self.tree.links.new(_out(transparent), _in(mix, 1))
+        _ = self.tree.links.new(_out(emission), _in(mix, 2))
         output = create_node(self.tree.nodes, self.x + 200, 0, ShaderNodeOutputMaterial)
         _ = create_link(self.tree.links, mix, output, 0, 0)
