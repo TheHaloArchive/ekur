@@ -42,17 +42,30 @@ anim_data = _load("model.importer.animation.anim_data")
 PROPERTIES = ("location", "rotation_quaternion", "scale")
 
 
+def _scene() -> bpy.types.Scene:
+    scene = bpy.context.scene
+    assert scene is not None
+    return scene
+
+
+def _layer() -> bpy.types.ViewLayer:
+    layer = bpy.context.view_layer
+    assert layer is not None
+    return layer
+
+
 def make_armature(bones: list[tuple[str, str | None]]) -> bpy.types.Object:
     """An armature whose bones sit and roll differently from one another, so a mistake in the rest pose shows."""
     data = bpy.data.armatures.new("rig")
     armature = bpy.data.objects.new("rig", data)
-    bpy.context.scene.collection.objects.link(armature)
-    bpy.context.view_layer.objects.active = armature
+    _scene().collection.objects.link(armature)
+    _layer().objects.active = armature
     bpy.ops.object.mode_set(mode="EDIT")
     for index, (name, parent) in enumerate(bones):
         bone = data.edit_bones.new(name)
-        bone.head = (0.3 * index, 0.1 * index * index, 0.5 * index)
-        bone.tail = Vector(bone.head) + Vector((0.2, 0.3 + 0.05 * index, 0.4))
+        head = Vector((0.3 * index, 0.1 * index * index, 0.5 * index))
+        bone.head = head
+        bone.tail = head + Vector((0.2, 0.3 + 0.05 * index, 0.4))
         bone.roll = 0.37 * index
         if parent:
             bone.parent = data.edit_bones[parent]
@@ -107,7 +120,7 @@ def expected_values(armature: bpy.types.Object, animation) -> dict[str, list[tup
         for frame in animation.frames:
             t = frame.transforms[node_index]
             local = Matrix.LocRotScale(t.position.vector.to_tuple(), Quaternion(t.rotation.vector), (t.scale,) * 3)
-            frames.append(tuple(tuple(part) for part in (rest.inverted() @ local).decompose()))
+            frames.append(tuple(tuple(part) for part in (rest.inverted() @ local).decompose()))  # ty: ignore[invalid-argument-type]
         values[bone.name] = frames
     return values
 
@@ -125,7 +138,7 @@ def key_the_plain_way(armature: bpy.types.Object, values: dict[str, list[tuple]]
     return action
 
 
-def curves(action) -> dict[tuple[str, int], object]:
+def curves(action) -> dict[tuple[str, int], bpy.types.FCurve]:
     found = {}
     for layer in action.layers:
         for strip in layer.strips:
@@ -140,13 +153,13 @@ def posed(armature: bpy.types.Object, action, frame: float) -> dict[str, list[fl
     animation = armature.animation_data_create()
     animation.action = action
     animation.action_slot = action.slots[0]
-    bpy.context.scene.frame_set(int(frame), subframe=frame - int(frame))
-    bpy.context.view_layer.update()
+    _scene().frame_set(int(frame), subframe=frame - int(frame))
+    _layer().update()
     return {bone.name: [x for row in bone.matrix for x in row] for bone in armature.pose.bones}  # ty: ignore[unresolved-attribute]
 
 
 # Bones parented three deep, one beside them, and one the animation says nothing about
-BONES = [("Root", None), ("Spine", "Root"), ("Head", "Spine"), ("Hand", "Spine"), ("Idle", "Root")]
+BONES: list[tuple[str, str | None]] = [("Root", None), ("Spine", "Root"), ("Head", "Spine"), ("Hand", "Spine"), ("Idle", "Root")]
 
 
 def animation_nodes():
@@ -214,6 +227,7 @@ class ImportAnimation(unittest.TestCase):
         action = importer.import_animation(armature, make_animation(animation_nodes(), 25), "span")
         assert action is not None
         self.assertEqual((action.frame_start, action.frame_end), (1, 25))
+        assert armature.animation_data is not None
         self.assertIs(armature.animation_data.action, action)
         self.assertEqual({armature.pose.bones[n].rotation_mode for n in ("Root", "Spine", "Head", "Hand")}, {"QUATERNION"})  # ty: ignore[unresolved-attribute]
         self.assertFalse(any("Idle" in path for path, _ in curves(action)), "a bone no node names is not animated")
@@ -225,8 +239,8 @@ class ImportAnimation(unittest.TestCase):
         first = expected_values(armature, animation)["Head"][0]
         importer.import_animation(armature, animation, "rest")
         head = armature.pose.bones["Head"]  # ty: ignore[unresolved-attribute]
-        self.assert_close(tuple(head.location), first[0], "location")
-        self.assert_close(tuple(head.rotation_quaternion), first[1], "rotation")
+        self.assert_close(tuple(head.location), first[0], "location")  # ty: ignore[invalid-argument-type]
+        self.assert_close(tuple(head.rotation_quaternion), first[1], "rotation")  # ty: ignore[invalid-argument-type]
 
     def test_a_long_animation_imports_far_faster_than_keying_frame_by_frame(self):
         names = [f"bone_{i}" for i in range(30)]

@@ -76,8 +76,8 @@ def _write_curves(
                 # Blender works a key's handles out from its neighbours and leaves a lone key's unset: put them
                 # level, a frame either side, where keyframe_insert has them
                 point = curve.keyframe_points[0]
-                point.handle_left = (0.0, frames[0][index])  # ty: ignore[invalid-assignment]
-                point.handle_right = (2.0, frames[0][index])  # ty: ignore[invalid-assignment]
+                point.handle_left = (0.0, frames[0][index])
+                point.handle_right = (2.0, frames[0][index])
 
 
 def import_animation(
