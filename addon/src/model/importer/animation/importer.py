@@ -72,6 +72,12 @@ def _write_curves(
             co[1::2] = [frame[index] for frame in frames]
             curve.keyframe_points.foreach_set("co", co)
             curve.update()
+            if len(frames) == 1:
+                # Blender works a key's handles out from its neighbours and leaves a lone key's unset: put them
+                # level, a frame either side, where keyframe_insert has them
+                point = curve.keyframe_points[0]
+                point.handle_left = (0.0, frames[0][index])  # ty: ignore[invalid-assignment]
+                point.handle_right = (2.0, frames[0][index])  # ty: ignore[invalid-assignment]
 
 
 def import_animation(
