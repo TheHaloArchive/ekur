@@ -188,6 +188,7 @@ class ImportAnimation(unittest.TestCase):
         self.assertEqual(sorted(got), sorted(want), "the same properties of the same bones are animated")
         for key, expected in want.items():
             curve = got[key]
+            assert curve.group is not None and expected.group is not None
             self.assertEqual(curve.group.name, expected.group.name, key)
             self.assertEqual(curve.extrapolation, expected.extrapolation, key)
             self.assertEqual(len(curve.keyframe_points), len(expected.keyframe_points), key)
@@ -195,7 +196,7 @@ class ImportAnimation(unittest.TestCase):
                 self.assertEqual(point.interpolation, other.interpolation, key)
                 self.assertEqual((point.handle_left_type, point.handle_right_type), (other.handle_left_type, other.handle_right_type), key)
                 for mine, theirs in ((point.co, other.co), (point.handle_left, other.handle_left), (point.handle_right, other.handle_right)):
-                    self.assert_close(tuple(mine), tuple(theirs), key)
+                    self.assert_close(tuple(mine), tuple(theirs), key)  # ty: ignore[invalid-argument-type]
             # Between the keys too, and a little before the first and after the last
             for quarter in range(0, 4 * (frames + 1) + 1):
                 self.assert_close((curve.evaluate(quarter / 4),), (expected.evaluate(quarter / 4),), (key, quarter / 4))
