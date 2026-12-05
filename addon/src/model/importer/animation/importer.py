@@ -49,6 +49,37 @@ def _derive_parent_indices_from_child_sibling(nodes: list[AnimationNode]) -> lis
     return parent_index
 
 
+def _write_curves(
+    action: bpy.types.Action,
+    armature: bpy.types.Object,
+    pose_bone: bpy.types.PoseBone,
+    values: dict[str, list[tuple[float, ...]]],
+):
+    """Keys a bone's properties from frame 1 on, and leaves the bone in the first frame's pose."""
+    pose_bone.rotation_mode = "QUATERNION"
+    for prop, frames in values.items():
+        if not frames:
+            continue
+        setattr(pose_bone, prop, frames[0])
+        data_path = pose_bone.path_from_id(prop)
+        for index in range(len(frames[0])):
+            curve = action.fcurve_ensure_for_datablock(
+                armature, data_path, index=index, group_name=pose_bone.name
+            )
+            curve.keyframe_points.add(len(frames))
+            co = [0.0] * (2 * len(frames))
+            co[0::2] = range(1, len(frames) + 1)
+            co[1::2] = [frame[index] for frame in frames]
+            curve.keyframe_points.foreach_set("co", co)
+            curve.update()
+            if len(frames) == 1:
+                # Blender works a key's handles out from its neighbours and leaves a lone key's unset: put them
+                # level, a frame either side, where keyframe_insert has them
+                point = curve.keyframe_points[0]
+                point.handle_left = (0.0, frames[0][index])
+                point.handle_right = (2.0, frames[0][index])
+
+
 def import_animation(
     armature: bpy.types.Object,
     animation_data: AnimationData,
@@ -81,8 +112,14 @@ def import_animation(
     if armature.animation_data:
         armature.animation_data.action = action
 
+    # Each bone's values over every frame, by property. They are written a curve at a time at the end:
+    # keyframe_insert takes longer with every key a curve already has, minutes for a long animation.
+    keys: dict[str, tuple[bpy.types.PoseBone, dict[str, list[tuple[float, ...]]]]] = {
+        pose_bone.name: (pose_bone, {"location": [], "rotation_quaternion": [], "scale": []})
+        for pose_bone in bone_map.values()
+    }
+
     for frame_index in range(animation_data.total_frames):
-        frame_number = frame_index + 1
         frame_data = animation_data.frames[frame_index]
 
         absolute_frame: list[Matrix | None] = [None] * animation_data.node_count
@@ -113,18 +150,15 @@ def import_animation(
 
             loc, rot_quat, scl = transform_matrix.decompose()  # ty: ignore[unresolved-attribute]
 
-            pose_bone.rotation_mode = "QUATERNION"
-            pose_bone.location = loc
-            pose_bone.rotation_quaternion = rot_quat
-            pose_bone.scale = scl
-
-            pose_bone.keyframe_insert("location", frame=frame_number, group=pose_bone.name)
-            pose_bone.keyframe_insert(
-                "rotation_quaternion", frame=frame_number, group=pose_bone.name
-            )
-            pose_bone.keyframe_insert("scale", frame=frame_number, group=pose_bone.name)
+            values = keys[pose_bone.name][1]
+            # Two nodes of one bone: the later one wins
+            for prop, value in (("location", loc), ("rotation_quaternion", rot_quat), ("scale", scl)):
+                del values[prop][frame_index:]
+                values[prop].append(tuple(value))  # ty: ignore[invalid-argument-type]
 
     if action:
+        for pose_bone, values in keys.values():
+            _write_curves(action, armature, pose_bone, values)
         action.frame_start = 1
         action.frame_end = animation_data.total_frames
     return action
